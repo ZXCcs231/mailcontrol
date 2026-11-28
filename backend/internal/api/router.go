@@ -30,6 +30,8 @@ func NewRouter(conn *sql.DB, cfg *config.Config, hub *syncer.Hub, scheduler *syn
 	{
 		apiGroup.GET("/health", srv.Health)
 		apiGroup.GET("/providers", srv.ListProviders)
+		apiGroup.GET("/app-update/latest", srv.GetLatestAppUpdate)
+		apiGroup.GET("/app-update/download", srv.DownloadAppUpdate)
 		apiGroup.POST("/auth/register", srv.Register)
 		apiGroup.POST("/auth/login", srv.Login)
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -5,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import '../core/update_service.dart';
 import '../models/models.dart';
 import '../providers/mail_provider.dart';
 import 'brand_widgets.dart';
+import 'update_dialog.dart';
 
 class Sidebar extends ConsumerStatefulWidget {
   final bool inDrawer;
@@ -42,10 +45,30 @@ class _SidebarState extends ConsumerState<Sidebar> {
     }
   }
 
+  Future<void> _manualCheckUpdate(BuildContext context) async {
+    final baseUrl = ref.read(authProvider).baseUrl;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final info = await ref.read(updateProvider.notifier).checkForUpdate(baseUrl, force: true);
+      if (!context.mounted) return;
+      if (info != null) {
+        _closeIfDrawer();
+        await showAppUpdateDialog(context, info);
+      } else {
+        messenger.showSnackBar(const SnackBar(content: Text('当前已是最新版本 (v$kAppVersion)')));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('检查更新失败：$e')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
     final mail = ref.watch(mailProvider);
+    final update = ref.watch(updateProvider);
     final notifier = ref.read(mailProvider.notifier);
     final p = context.palette;
 
@@ -76,6 +99,38 @@ class _SidebarState extends ConsumerState<Sidebar> {
                         color: p.textPrimary,
                       ),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: update.hasAvailableUpdate
+                        ? '发现新版本 ${update.availableUpdate!.tagName}'
+                        : '检查更新 (v$kAppVersion)',
+                    onPressed: update.checking ? null : () => unawaited(_manualCheckUpdate(context)),
+                    icon: update.checking
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Icon(Icons.system_update_alt_rounded, size: 18, color: p.textSecondary),
+                              if (update.hasAvailableUpdate)
+                                Positioned(
+                                  right: -2,
+                                  top: -2,
+                                  child: Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFEF4444),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                    visualDensity: VisualDensity.compact,
                   ),
                   IconButton(
                     tooltip: '切换浅色/深色主题',
@@ -312,6 +367,43 @@ class _SidebarState extends ConsumerState<Sidebar> {
                     ],
                   ),
                   const SizedBox(height: 2),
+                  if (update.hasAvailableUpdate) ...[
+                    InkWell(
+                      borderRadius: BorderRadius.circular(9),
+                      onTap: () {
+                        final info = update.availableUpdate!;
+                        _closeIfDrawer();
+                        unawaited(showAppUpdateDialog(context, info));
+                      },
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: p.accentSoft,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: p.accent.withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.new_releases_outlined, size: 15, color: p.accent),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '发现新版本 ${update.availableUpdate!.tagName} · 点击更新',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.accent,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     decoration: BoxDecoration(

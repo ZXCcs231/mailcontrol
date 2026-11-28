@@ -19,6 +19,8 @@ type Config struct {
 	JWTSecret           string
 	EncKey              []byte
 	DefaultSyncInterval int
+	GitHubRepo          string
+	GitHubToken         string
 }
 
 type persistedSecrets struct {
@@ -105,6 +107,8 @@ func Load() (*Config, error) {
 		JWTSecret:           jwtSecret,
 		EncKey:              encKey,
 		DefaultSyncInterval: syncInterval,
+		GitHubRepo:          getEnv("GITHUB_REPO", "ZXCcs231/mailcontrol"),
+		GitHubToken:         os.Getenv("GITHUB_TOKEN"),
 	}, nil
 }
 

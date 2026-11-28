@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/update_service.dart';
 import '../models/models.dart';
 import '../providers/mail_provider.dart';
 import '../widgets/message_detail.dart';
 import '../widgets/message_list.dart';
 import '../widgets/sidebar.dart';
+import '../widgets/update_dialog.dart';
 import 'account_modal.dart';
 import 'compose_screen.dart';
 import 'push_screen.dart';
@@ -25,6 +27,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _detailRouteOpen = false;
+  bool _autoPromptedUpdate = false;
 
   void _openMobileDetailPage() {
     if (_detailRouteOpen || !mounted) return;
@@ -51,6 +54,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void initState() {
     super.initState();
     Future.microtask(() => ref.read(mailProvider.notifier).bootstrap());
+    Future.delayed(const Duration(milliseconds: 1500), _silentCheckUpdate);
+  }
+
+  Future<void> _silentCheckUpdate() async {
+    if (!mounted || _autoPromptedUpdate) return;
+    final baseUrl = ref.read(authProvider).baseUrl;
+    final info = await ref.read(updateProvider.notifier).checkForUpdate(baseUrl);
+    if (!mounted || info == null || _autoPromptedUpdate) return;
+    if (ref.read(updateProvider).shouldAutoPrompt) {
+      _autoPromptedUpdate = true;
+      await showAppUpdateDialog(context, info);
+    }
   }
 
   void _openCompose({MailMessage? refMessage, String mode = 'new'}) {
